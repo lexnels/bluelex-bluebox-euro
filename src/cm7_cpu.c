@@ -4,7 +4,7 @@
  * The audio callback FUN_0804c778 already profiles itself: it calls FUN_0804c020(engine) on entry and
  * FUN_0804c040(engine) on exit. The exit call appends {period, busy} (DWT cycles: end-to-end since the previous block,
  * and since this block's entry) to a ring at engine+0x3e58 (count at +0x3e5c, 0x800 entries). We replace that exit
- * call, let it record as usual, read back the entry it just wrote, and every ~0.25 s publish the average and the worst
+ * call, let it record as usual, read back the entry it just wrote, and every ~0.5 s publish the average and the worst
  * block's load (per mille) to backup SRAM for the M4 to draw.
  */
 #include "cpu_shared.h"
@@ -17,7 +17,7 @@ typedef void (*prof_end_fn)(uint8_t *engine);
 #define PROF_COUNT 0x3e5c
 #define SCB_DCCMVAC (*(volatile uint32_t *)0xe000ef68u)   /* clean D-cache line by address */
 
-#define REPORT_CYCLES 120000000u                           /* ~0.25 s at 480 MHz */
+#define REPORT_CYCLES 240000000u                           /* ~0.5 s at 480 MHz: a steady number on screen */
 
 struct cpu_acc {
     uint32_t magic;

@@ -83,14 +83,21 @@ for fmt, bpp in [(4, 2), (1, 4)]:
         b = uc.mem_read(FB + (row * 320 + x) * bpp, bpp)
         return struct.unpack("<H" if bpp == 2 else "<I", b)[0]
     green = 0x064A if bpp == 2 else 0xFF00C850
-    grey = 0x3186 if bpp == 2 else 0xFF303030
+    grey = 0x39C7 if bpp == 2 else 0xFF383838
     white = 0xFFFF if bpp == 2 else 0xFFFFFFFF
-    col = [px(315, r) for r in range(3, 17)]                       # top to bottom
-    print("     column:", " ".join(f"{c:x}" for c in col))
-    check(col[-7:] == [green] * 7, f"fmt {fmt}: bottom 7 of 14 rows lit at 50 %")
-    check(col[14 - 11] == white, f"fmt {fmt}: peak marker at 80 % (row 11 from the bottom)")
-    check(col[0] == grey, f"fmt {fmt}: top row unlit")
-    check(px(313, 10) == 0 and px(317, 10) == 0 and px(315, 2) == 0 and px(315, 17) == 0, f"fmt {fmt}: nothing outside the bar")
+    bar = [px(292 + k, 15) for k in range(26)]                   # left to right
+    print("     bar:", " ".join(f"{c:x}" for c in bar))
+    check(bar[:13] == [green] * 13, f"fmt {fmt}: left 13 of 26 columns lit at 50 %")
+    check(bar[20] == white and bar[19] == grey and bar[21] == grey, f"fmt {fmt}: peak tick at 80 % (column 21)")
+    check(all(px(292 + k, r) == bar[k] for k in range(26) for r in (14, 16)), f"fmt {fmt}: bar is 3 rows high")
+    ink = 0xEF5D if bpp == 2 else 0xFFEBEBEB
+    rows = ["".join("#" if px(x, r) == ink else "." for x in range(292, 318)) for r in range(2, 12)]
+    for r in rows: print("     " + r)
+    five = ["######", "######", "##....", "##....", "######", "######", "....##", "....##", "######", "######"]
+    zero = ["######", "######", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "######", "######"]
+    check(rows == ["." * 12 + f + ".." + z for f, z in zip(five, zero)], f"fmt {fmt}: reads 50, right-aligned")
+    check(all(px(x, r) == 0 for x in list(range(286, 292)) + [318, 319] for r in range(0, 20)) and
+          all(px(x, r) == 0 for x in range(292, 318) for r in (0, 1, 12, 13, 17)), f"fmt {fmt}: nothing outside the meter")
 
 # no data from the M7 yet: draw nothing
 uc = machine()

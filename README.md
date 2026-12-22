@@ -19,8 +19,8 @@ time.
 
 ## What it adds
 
-- **CPU meter:** a thin bar at the top right of the screen, right of the clock, showing the audio engine's load.
-  Green, amber above 70 %, red above 90 %; a white tick marks the recent peak.
+- **CPU meter:** at the top right of the screen, right of the clock, the audio engine's load in percent over a small
+  bar. The bar is green, amber above 70 %, red above 90 %; a white tick marks the recent peak.
 - **Four new reverb styles**, after the stock 15:
   - **FDN Hall**: a lush, smooth hall built for this mod (an 8-line modulated feedback delay network).
     Source: [`src/hall_dsp.h`](src/hall_dsp.h).
@@ -265,7 +265,8 @@ redirected to it. The file size doesn't change.
   its profiler-exit call (`bl` at `0x0804ca10`), read back the {period, busy} pair it records, and publish the
   average and peak load to backup SRAM (`0x38800f00`).
 - **M4** (`src/cm4_cpu.c`): the frame presenter `FUN_081385dc` blits each UI layer into an LTDC back buffer and flips.
-  We replace the flip call (`bl` at `0x0813861a`) to draw the bar into the back buffer first.
+  We replace the flip call (`bl` at `0x0813861a`) to draw the meter (number and bar) into the back buffer first. The
+  right-aligned clock label is narrowed from 140 to 112 px (`0x0813acec`) to free columns 292..317.
 
 - **Hall** (`src/hall_m7.c`, cave at `0x080C0000`): the reverb object's process method `FUN_08048de8` (vtable slot
   `0x0806adac`) is replaced by `hall_process`, which runs the stock engine unless one of styles 15-18 is selected. The setter

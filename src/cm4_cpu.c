@@ -1,14 +1,16 @@
 /*
- * CPU meter, M4 side: a thin vertical bar at the top right of the screen, right of the H:MM:SS clock.
+ * CPU meter, M4 side: at the top right of the screen, right of the H:MM:SS clock, the audio engine's load as a number
+ * (percent, in bold 6x10 digits) over a horizontal bar.
  *
  * The UI renders each layer into an off-screen surface, then FUN_081385dc(surface, layer) blits it into that LTDC
  * layer's back buffer (descriptor from FUN_081013d2) and flips with FUN_08101384(display, layer). We replace the flip
  * call @0x0813861a: draw the bar into the back buffer, then flip as stock does.
  *
  * Back buffer descriptor: +0 pixels, +4 u16 width (stride), +6 u16 height, +8 u8 format, +10 u16 bytes per pixel.
- * Memory rows run top-down. The clock label is narrowed by 6 px (patch in patches/cpu.py) to make room.
- * The bar fills from the bottom with the average load: green, amber above 70 %, red above 90 %.
- * The peak shows as one white row. No data from the M7 yet: nothing is drawn.
+ * Memory rows run top-down. The clock label (right-aligned) is narrowed by 28 px (patch in patches/cpu.py) to make room.
+ * The number is the average load over the last report (~0.5 s, src/cm7_cpu.c), so it doesn't flicker. The bar under it
+ * fills from the left with the same average: green, amber above 70 %, red above 90 %; the worst block of the report
+ * shows as a white tick. No data from the M7 yet: nothing is drawn.
  *
  * On the settings page, with the master compressor on, the Thresh row gets a blue bar along its bottom edge showing
  * the compressor's gain reduction (src/mst_m7.c publishes it): 0 to 40 dB across the row on a square-root scale (so
@@ -26,10 +28,17 @@ typedef uint8_t *(*backbuf_fn)(void *display, int layer);
 typedef void (*dirty_fn)(uint8_t *pages, uint8_t *flags);
 #define fw_dirty   ((dirty_fn)FN(0x0813aa9e))
 
-#define BAR_X  314          /* columns 314..316 */
-#define BAR_W  3
-#define BAR_Y0 3            /* rows 3..16, top to bottom */
-#define BAR_H  14
+#define MTR_X  292          /* the meter spans columns 292..317 */
+#define MTR_W  26
+#define DIG_Y  2            /* digits: rows 2..11 */
+#define BAR_Y  14           /* bar: rows 14..16 */
+#define BAR_H  3
+
+/* 3x5 digit glyphs, drawn at 2x: one byte per row, bit 2 = left column. */
+static const uint8_t font3x5[10][5] = {
+    {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 7, 1, 7}, {5, 5, 7, 1, 1},
+    {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 1, 1, 1}, {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7},
+};
 
 static uint32_t rgb(unsigned r, unsigned g, unsigned b) { return r << 16 | g << 8 | b; }
 
@@ -126,18 +135,34 @@ static void draw(const uint8_t *d)
     if (avg > 1000u) avg = 1000u;
     if (peak > 1000u) peak = 1000u;
 
-    unsigned fill = (avg * BAR_H + 500u) / 1000u;                  /* rows lit from the bottom */
-    unsigned prow = (peak * BAR_H + 500u) / 1000u;                 /* peak marker, rows from the bottom */
+    /* the number, right-aligned: 0..100 */
+    unsigned pct = (avg + 5u) / 10u, dig[3], nd = 0;
+    do { dig[nd++] = pct % 10u; pct /= 10u; } while (pct);
+    uint32_t ink = rgb(235, 235, 235);
+    unsigned x0 = MTR_X + MTR_W - (nd * 8u - 2u);                 /* 6 px per digit, 2 px between */
+    for (unsigned i = 0; i < nd; i++) {
+        const uint8_t *g = font3x5[dig[nd - 1u - i]];
+        for (unsigned r = 0; r < 10u; r++) {
+            uint8_t *p = px + ((DIG_Y + r) * w + x0 + i * 8u) * bpp;
+            for (unsigned c = 0; c < 6u; c++, p += bpp)
+                if (g[r >> 1] & (4u >> (c >> 1)))
+                    put(p, fmt, ink);
+        }
+    }
+
+    /* the bar, filling from the left */
+    unsigned fill = (avg * MTR_W + 500u) / 1000u;                  /* columns lit */
+    unsigned pcol = (peak * MTR_W + 500u) / 1000u;                 /* peak tick, columns from the left */
     uint32_t on = avg > 900u ? rgb(255, 40, 40) : avg > 700u ? rgb(255, 176, 0) : rgb(0, 200, 80);
-    uint32_t off = rgb(48, 48, 48), mark = rgb(255, 255, 255);
-    for (unsigned k = 0; k < BAR_H; k++) {                         /* k = 0 is the bottom row */
-        unsigned row = BAR_Y0 + BAR_H - 1u - k;
-        uint32_t c = k < fill ? on : off;
-        if (prow && k == prow - 1u && prow > fill)
-            c = mark;
-        uint8_t *p = px + (row * w + BAR_X) * bpp;
-        for (unsigned x = 0; x < BAR_W; x++, p += bpp)
+    uint32_t off = rgb(56, 56, 56), mark = rgb(255, 255, 255);
+    for (unsigned r = 0; r < BAR_H; r++) {
+        uint8_t *p = px + ((BAR_Y + r) * w + MTR_X) * bpp;
+        for (unsigned k = 0; k < MTR_W; k++, p += bpp) {
+            uint32_t c = k < fill ? on : off;
+            if (pcol && k == pcol - 1u && pcol > fill)
+                c = mark;
             put(p, fmt, c);
+        }
     }
 }
 

@@ -217,14 +217,14 @@ def m4(page_on, mst, k_thr=27, scroll=700, hidden=False, fmt=4, bpp=2):
     uc.emu_start(s4["cpu_present"] | 1, RET, count=2000000)
     fb = bytes(uc.mem_read(FB, 320 * 240 * 2))
     px = lambda x, r: struct.unpack_from("<H", fb, (r * 320 + x) * 2)[0]
-    cpu = [px(315, r) for r in range(3, 17)]
+    cpu = [px(292 + k, 15) for k in range(26)]
     rest = [(x, r) for r in range(20, 240) for x in range(0, 320, 4) if px(x, r)]
     return cpu, rest, px
 
-G, W, K = 0x064A, 0xFFFF, 0x3186
+G, W, K = 0x064A, 0xFFFF, 0x39C7
 BLUE, TICK, TRACK = 0x2CBF, 0x5332, 0x1108
 cpu0, rest, _ = m4(False, (100, 1))
-check(cpu0[-7:] == [G] * 7 and cpu0[3] == W and not rest, "other pages: CPU bar as before, nothing else drawn")
+check(cpu0[:13] == [G] * 13 and cpu0[20] == W and not rest, "other pages: CPU meter as before, nothing else drawn")
 cpu, rest, px = m4(True, (100, 1))                         # Thresh row: y = 700 + 180 - 840 = 40 -> screen rows 172..199
 y = 40
 rows = sorted({r for _, r in rest})
