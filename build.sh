@@ -21,3 +21,9 @@ HALL_PROCESS=0x$(arm-none-eabi-nm out/hall7.elf | awk '$3 == "hall_process" {pri
 arm-none-eabi-gcc -mcpu=cortex-m7 -mfpu=fpv5-d16 $(echo "$COMMON" | sed 's/-Os/-O2/') -fno-tree-loop-distribute-patterns -DHALL_PROCESS=$HALL_PROCESS -T src/sfx7.ld -o out/sfx7.elf src/sfx_m7.c
 arm-none-eabi-objcopy -O binary -j .cave out/sfx7.elf out/sfx7.bin
 arm-none-eabi-size -A out/dly4.elf out/mst7.elf out/usb7.elf out/sfx7.elf | grep -E 'cave|elf'
+# Clock test (test build only): out/rtc4 (M4), chains cpu_present and comp_tick from out/cm4
+CPU_PRESENT=0x$(arm-none-eabi-nm out/cm4.elf | awk '$3 == "cpu_present" {print $1}')
+COMP_TICK=0x$(arm-none-eabi-nm out/cm4.elf | awk '$3 == "comp_tick" {print $1}')
+arm-none-eabi-gcc -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 $COMMON -fno-tree-loop-distribute-patterns -DCPU_PRESENT=$CPU_PRESENT -DCOMP_TICK=$COMP_TICK -T src/rtc4.ld -o out/rtc4.elf src/rtc_m4.c
+arm-none-eabi-objcopy -O binary -j .cave out/rtc4.elf out/rtc4.bin
+arm-none-eabi-size -A out/rtc4.elf | grep -E 'cave|elf'
